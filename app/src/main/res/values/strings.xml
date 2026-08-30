@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Virtual Buttons</string>
+    <string name="accessibility_service_label">Virtual Buttons Lock &amp; Power Service</string>
+    <string name="accessibility_service_description">Used solely to simulate hardware Lock Screen and System Power Menu actions on behalf of the user when the virtual power button is pressed.</string>
+    <string name="device_admin_description">Used to lock the screen when requested from virtual buttons without needing accessibility permissions on supported devices.</string>
+    
+    <!-- Notification -->
+    <string name="notification_channel_name">Floating Controls Active</string>
+    <string name="notification_channel_description">Displays status and quick controls for virtual buttons overlay</string>
+    <string name="notification_title">Virtual Buttons Running</string>
+    <string name="notification_content">Tap to open settings or use quick actions below</string>
+    <string name="action_vol_up">Vol +</string>
+    <string name="action_vol_down">Vol −</string>
+    <string name="action_lock">Lock</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_show">Show</string>
+</resources>

@@ -1,0 +1,7 @@
+{
+  "name": "Virtual Buttons",
+  "description": "Floating volume rocker and virtual power button overlay utility for Android",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
