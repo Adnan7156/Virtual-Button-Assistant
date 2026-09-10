@@ -50,12 +50,82 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun refreshPermissions() {
+    private var pendingEnableOnOverlayGranted = false
+
+    fun setPendingEnableOnOverlayGranted(pending: Boolean) {
+        pendingEnableOnOverlayGranted = pending
+    }
+
+    fun isPendingEnableOnOverlay(): Boolean = pendingEnableOnOverlayGranted
+
+    fun refreshPermissions(onResult: ((Boolean) -> Unit)? = null) {
         val app = getApplication<Application>()
-        _hasOverlayPermission.value = PermissionHelper.hasOverlayPermission(app)
+        val hasOverlayNow = PermissionHelper.hasOverlayPermission(app)
+        val previouslyHadOverlay = _hasOverlayPermission.value
+        _hasOverlayPermission.value = hasOverlayNow
         _isAccessibilityActive.value = PermissionHelper.isAccessibilityServiceEnabled(app)
         _isDeviceAdminActive.value = PermissionHelper.isDeviceAdminActive(app)
         _volumeLevel.value = audioManager.getVolumeLevel(settings.value.streamType)
+
+        if (hasOverlayNow) {
+            if (pendingEnableOnOverlayGranted) {
+                pendingEnableOnOverlayGranted = false
+                toggleMasterSwitch(true)
+            } else if (settings.value.isEnabled) {
+                // Ensure service is running if settings indicate enabled
+                val serviceIntent = Intent(app, OverlayService::class.java).apply {
+                    action = OverlayService.ACTION_START
+                }
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        app.startForegroundService(serviceIntent)
+                    } else {
+                        app.startService(serviceIntent)
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+
+        onResult?.invoke(hasOverlayNow)
+    }
+
+    /**
+     * Polls for overlay permission updates after returning from System Settings.
+     * Some Android versions and OEM skins (MIUI, ColorOS, OneUI) have a 100-500ms latency
+     * before Settings.canDrawOverlays reflects the user's toggle.
+     */
+    fun refreshPermissionsWithRetry(onGranted: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            refreshPermissions { granted ->
+                if (granted) {
+                    onGranted?.invoke()
+                }
+            }
+            if (_hasOverlayPermission.value) return@launch
+
+            kotlinx.coroutines.delay(250)
+            refreshPermissions { granted ->
+                if (granted) {
+                    onGranted?.invoke()
+                }
+            }
+            if (_hasOverlayPermission.value) return@launch
+
+            kotlinx.coroutines.delay(400)
+            refreshPermissions { granted ->
+                if (granted) {
+                    onGranted?.invoke()
+                }
+            }
+            if (_hasOverlayPermission.value) return@launch
+
+            kotlinx.coroutines.delay(600)
+            refreshPermissions { granted ->
+                if (granted) {
+                    onGranted?.invoke()
+                }
+            }
+        }
     }
 
     fun toggleMasterSwitch(enabled: Boolean) {

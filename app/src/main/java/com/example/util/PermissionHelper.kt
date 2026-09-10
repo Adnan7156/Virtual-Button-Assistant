@@ -24,10 +24,19 @@ object PermissionHelper {
 
     fun getOverlaySettingsIntent(context: Context): Intent {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            Intent(
+            val packageIntent = Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:${context.packageName}")
             )
+            try {
+                if (packageIntent.resolveActivity(context.packageManager) != null) {
+                    packageIntent
+                } else {
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+                }
+            } catch (_: Exception) {
+                Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
+            }
         } else {
             Intent(Settings.ACTION_SETTINGS)
         }

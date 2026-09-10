@@ -53,14 +53,18 @@ import com.example.util.PermissionHelper
 
 class MainActivity : ComponentActivity() {
 
+    private lateinit var mainViewModel: MainViewModel
+
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        mainViewModel = androidx.lifecycle.ViewModelProvider(this)[MainViewModel::class.java]
+
         setContent {
             MyApplicationTheme {
-                val viewModel: MainViewModel = viewModel()
+                val viewModel = mainViewModel
                 val settings by viewModel.settings.collectAsState()
                 val hasOverlay by viewModel.hasOverlayPermission.collectAsState()
                 val isAccessibilityActive by viewModel.isAccessibilityActive.collectAsState()
@@ -70,10 +74,62 @@ class MainActivity : ComponentActivity() {
                 var showInfoDialog by remember { mutableStateOf(false) }
                 var showAppearanceScreen by remember { mutableStateOf(false) }
 
-                // Check permissions on resume
-                DisposableEffect(Unit) {
-                    viewModel.refreshPermissions()
-                    onDispose { }
+                // Auto-refresh permissions on every lifecycle resume (returning from Settings)
+                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            viewModel.refreshPermissionsWithRetry {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Display permission granted! Virtual buttons are ready.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                    }
+                }
+
+                // Dedicated overlay permission launcher with immediate retry-polling on return
+                val overlayPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.StartActivityForResult()
+                ) {
+                    viewModel.refreshPermissionsWithRetry {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "Display permission granted! Virtual buttons are ready.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+
+                val accessibilityPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.StartActivityForResult()
+                ) {
+                    viewModel.refreshPermissionsWithRetry()
+                }
+
+                val deviceAdminPermissionLauncher = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.StartActivityForResult()
+                ) {
+                    viewModel.refreshPermissionsWithRetry()
+                }
+
+                fun launchOverlaySettings() {
+                    try {
+                        val intent = PermissionHelper.getOverlaySettingsIntent(this@MainActivity)
+                        overlayPermissionLauncher.launch(intent)
+                    } catch (_: Exception) {
+                        try {
+                            overlayPermissionLauncher.launch(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+                        } catch (_: Exception) {
+                            overlayPermissionLauncher.launch(Intent(android.provider.Settings.ACTION_SETTINGS))
+                        }
+                    }
                 }
 
                 // Notification permission launcher for Android 13+
@@ -181,12 +237,13 @@ class MainActivity : ComponentActivity() {
                                 hasOverlayPermission = hasOverlay,
                                 onToggleEnabled = { enabled ->
                                     if (enabled && !hasOverlay) {
-                                        startActivity(PermissionHelper.getOverlaySettingsIntent(this@MainActivity))
+                                        viewModel.setPendingEnableOnOverlayGranted(true)
                                         Toast.makeText(
                                             this@MainActivity,
-                                            "Please grant 'Draw over other apps' permission first",
+                                            "Please allow 'Display over other apps', then return here",
                                             Toast.LENGTH_LONG
                                         ).show()
+                                        launchOverlaySettings()
                                     } else {
                                         viewModel.toggleMasterSwitch(enabled)
                                     }
@@ -270,13 +327,27 @@ class MainActivity : ComponentActivity() {
                                 isAccessibilityActive = isAccessibilityActive,
                                 isDeviceAdminActive = isDeviceAdminActive,
                                 onOpenOverlaySettings = {
-                                    startActivity(PermissionHelper.getOverlaySettingsIntent(this@MainActivity))
+                                    viewModel.setPendingEnableOnOverlayGranted(true)
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Please allow 'Display over other apps', then return here",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    launchOverlaySettings()
                                 },
                                 onOpenAccessibilitySettings = {
-                                    startActivity(PermissionHelper.getAccessibilitySettingsIntent())
+                                    try {
+                                        accessibilityPermissionLauncher.launch(PermissionHelper.getAccessibilitySettingsIntent())
+                                    } catch (_: Exception) {
+                                        startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                                    }
                                 },
                                 onOpenDeviceAdminSettings = {
-                                    startActivity(PermissionHelper.getDeviceAdminIntent(this@MainActivity))
+                                    try {
+                                        deviceAdminPermissionLauncher.launch(PermissionHelper.getDeviceAdminIntent(this@MainActivity))
+                                    } catch (_: Exception) {
+                                        startActivity(PermissionHelper.getDeviceAdminIntent(this@MainActivity))
+                                    }
                                 }
                             )
                         }
@@ -1226,7 +1297,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Refresh permissions whenever activity regains focus
+        if (::mainViewModel.isInitialized) {
+            mainViewModel.refreshPermissionsWithRetry()
+        }
     }
 }
 
