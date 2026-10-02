@@ -12,6 +12,13 @@
     <string name="action_vol_up">Vol +</string>
     <string name="action_vol_down">Vol −</string>
     <string name="action_lock">Lock</string>
+    <string name="action_open_app">Open App</string>
     <string name="action_hide">Hide</string>
     <string name="action_show">Show</string>
+    
+    <!-- Widgets & Quick Settings -->
+    <string name="widget_description">Home screen widget for 1-click opening the app, adjusting volume, locking screen, and virtual power.</string>
+    <string name="widget_quick_open_description">Compact 1x1 home screen widget to launch Virtual Buttons with one click.</string>
+    <string name="tile_open_app_label">Open Virtual Buttons</string>
+    <string name="tile_open_app_subtitle">1-Click Launch</string>
 </resources>

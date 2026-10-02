@@ -30,6 +30,7 @@ class SettingsRepository(context: Context) {
             showMuteButton = prefs.getBoolean(KEY_SHOW_MUTE, false),
             showDirectLockButton = prefs.getBoolean(KEY_SHOW_DIRECT_LOCK, false),
             showScreenshotButton = prefs.getBoolean(KEY_SHOW_SCREENSHOT, false),
+            showAppLauncherButton = prefs.getBoolean(KEY_SHOW_APP_LAUNCHER, false),
             showBackButton = prefs.getBoolean(KEY_SHOW_BACK, false),
             showHomeButton = prefs.getBoolean(KEY_SHOW_HOME, false),
             showRecentsButton = prefs.getBoolean(KEY_SHOW_RECENTS, false),
@@ -65,7 +66,11 @@ class SettingsRepository(context: Context) {
             autoHideEnabled = prefs.getBoolean(KEY_AUTO_HIDE_ENABLED, false),
             autoHideSeconds = prefs.getInt(KEY_AUTO_HIDE_SECONDS, 3),
             autoHideStyle = safeAutoHideStyle(prefs.getString(KEY_AUTO_HIDE_STYLE, AutoHideStyle.FADE_AND_COLLAPSE.name)),
-            autoHideAlphaPercent = prefs.getInt(KEY_AUTO_HIDE_ALPHA, 25)
+            autoHideAlphaPercent = prefs.getInt(KEY_AUTO_HIDE_ALPHA, 25),
+            openAppGestureEnabled = prefs.getBoolean(KEY_OPEN_APP_GESTURE_ENABLED, true),
+            openAppTapCount = prefs.getInt(KEY_OPEN_APP_TAP_COUNT, 4),
+            longPressCollapsedOpensApp = prefs.getBoolean(KEY_LONG_PRESS_COLLAPSED_OPENS_APP, true),
+            doubleTapCollapsedOpensApp = prefs.getBoolean(KEY_DOUBLE_TAP_COLLAPSED_OPENS_APP, false)
         )
     }
 
@@ -86,6 +91,7 @@ class SettingsRepository(context: Context) {
             .putBoolean(KEY_SHOW_MUTE, s.showMuteButton)
             .putBoolean(KEY_SHOW_DIRECT_LOCK, s.showDirectLockButton)
             .putBoolean(KEY_SHOW_SCREENSHOT, s.showScreenshotButton)
+            .putBoolean(KEY_SHOW_APP_LAUNCHER, s.showAppLauncherButton)
             .putBoolean(KEY_SHOW_BACK, s.showBackButton)
             .putBoolean(KEY_SHOW_HOME, s.showHomeButton)
             .putBoolean(KEY_SHOW_RECENTS, s.showRecentsButton)
@@ -122,6 +128,10 @@ class SettingsRepository(context: Context) {
             .putInt(KEY_AUTO_HIDE_SECONDS, s.autoHideSeconds)
             .putString(KEY_AUTO_HIDE_STYLE, s.autoHideStyle.name)
             .putInt(KEY_AUTO_HIDE_ALPHA, s.autoHideAlphaPercent)
+            .putBoolean(KEY_OPEN_APP_GESTURE_ENABLED, s.openAppGestureEnabled)
+            .putInt(KEY_OPEN_APP_TAP_COUNT, s.openAppTapCount)
+            .putBoolean(KEY_LONG_PRESS_COLLAPSED_OPENS_APP, s.longPressCollapsedOpensApp)
+            .putBoolean(KEY_DOUBLE_TAP_COLLAPSED_OPENS_APP, s.doubleTapCollapsedOpensApp)
             .apply()
     }
 
@@ -214,6 +224,7 @@ class SettingsRepository(context: Context) {
         private const val KEY_SHOW_MUTE = "show_mute"
         private const val KEY_SHOW_DIRECT_LOCK = "show_direct_lock"
         private const val KEY_SHOW_SCREENSHOT = "show_screenshot"
+        private const val KEY_SHOW_APP_LAUNCHER = "show_app_launcher"
         private const val KEY_SHOW_BACK = "show_back"
         private const val KEY_SHOW_HOME = "show_home"
         private const val KEY_SHOW_RECENTS = "show_recents"
@@ -250,6 +261,10 @@ class SettingsRepository(context: Context) {
         private const val KEY_AUTO_HIDE_SECONDS = "auto_hide_seconds"
         private const val KEY_AUTO_HIDE_STYLE = "auto_hide_style"
         private const val KEY_AUTO_HIDE_ALPHA = "auto_hide_alpha"
+        private const val KEY_OPEN_APP_GESTURE_ENABLED = "open_app_gesture_enabled"
+        private const val KEY_OPEN_APP_TAP_COUNT = "open_app_tap_count"
+        private const val KEY_LONG_PRESS_COLLAPSED_OPENS_APP = "long_press_collapsed_opens_app"
+        private const val KEY_DOUBLE_TAP_COLLAPSED_OPENS_APP = "double_tap_collapsed_opens_app"
 
         @Volatile
         private var instance: SettingsRepository? = null

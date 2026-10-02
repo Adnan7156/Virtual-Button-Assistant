@@ -623,7 +623,7 @@ fun AppearanceConfigScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OverlayBackgroundStyle.values().forEach { bgStyle ->
+                            OverlayBackgroundStyle.entries.forEach { bgStyle ->
                                 val isSelected = (settings.backgroundStyle == bgStyle)
                                 Surface(
                                     modifier = Modifier
@@ -919,7 +919,7 @@ fun AppearanceConfigScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OverlayShape.values().forEach { shape ->
+                            OverlayShape.entries.forEach { shape ->
                                 val isSelected = (settings.overlayShape == shape)
                                 Surface(
                                     modifier = Modifier
@@ -1009,7 +1009,7 @@ fun AppearanceConfigScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ButtonAnimationStyle.values().forEach { anim ->
+                            ButtonAnimationStyle.entries.forEach { anim ->
                                 val isSelected = (settings.buttonAnimationStyle == anim)
                                 Surface(
                                     modifier = Modifier
@@ -1077,7 +1077,7 @@ fun AppearanceConfigScreen(
                                 fontSize = 14.sp
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OverlayOrientation.values().forEach { orient ->
+                                OverlayOrientation.entries.forEach { orient ->
                                     val isSelected = settings.orientation == orient
                                     FilterChip(
                                         selected = isSelected,

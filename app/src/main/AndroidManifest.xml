@@ -92,6 +92,56 @@
             android:excludeFromRecents="true"
             android:launchMode="singleInstance" />
 
+        <!-- Quick Settings Tile (Toggle Overlay) -->
+        <service
+            android:name=".service.VirtualButtonsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_foreground"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile (1-Click Open App) -->
+        <service
+            android:name=".service.OpenAppTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_widget_app"
+            android:label="@string/tile_open_app_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Home Screen Widget: Full Virtual Buttons -->
+        <receiver
+            android:name=".receiver.VirtualButtonsWidgetProvider"
+            android:exported="true"
+            android:label="Virtual Buttons Bar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_virtual_buttons_info" />
+        </receiver>
+
+        <!-- Home Screen Widget: 1x1 Quick Launch -->
+        <receiver
+            android:name=".receiver.QuickOpenWidgetProvider"
+            android:exported="true"
+            android:label="Virtual Buttons (1-Click Open)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_open_info" />
+        </receiver>
+
     </application>
 
 </manifest>

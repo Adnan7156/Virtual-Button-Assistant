@@ -62,6 +62,25 @@ class FloatingOverlayView @JvmOverloads constructor(
         invalidate()
     }
 
+    // Multi-tap gesture tracking to open app (e.g. 4 taps / four tab)
+    private var tapCount = 0
+    private var lastTapTime = 0L
+    private val multiTapWindowMs = 500L
+    private val multiTapResetRunnable = Runnable {
+        tapCount = 0
+    }
+
+    // Collapsed handle gestures
+    private var isHoldingCollapsedHandle = false
+    private val longPressCollapsedRunnable = Runnable {
+        if (isCollapsed && settings.longPressCollapsedOpensApp) {
+            isHoldingCollapsedHandle = true
+            haptic.performLongPressFeedback(settings.vibrationEnabled)
+            openApp()
+        }
+    }
+    private var lastCollapsedTapTime = 0L
+
     fun getActiveButtonCount(): Int = activeButtons.size.coerceAtLeast(1)
 
     fun resetAutoHideTimer() {
@@ -90,7 +109,7 @@ class FloatingOverlayView @JvmOverloads constructor(
 
     // Button types
     enum class ButtonType {
-        VOL_UP, VOL_DOWN, POWER, MUTE, LOCK, SCREENSHOT, BACK, HOME, RECENTS
+        VOL_UP, VOL_DOWN, POWER, MUTE, LOCK, SCREENSHOT, APP_LAUNCHER, BACK, HOME, RECENTS
     }
 
     private val activeButtons = mutableListOf<ButtonType>()
@@ -217,6 +236,8 @@ class FloatingOverlayView @JvmOverloads constructor(
         handler.removeCallbacks(volumeRepeatRunnable)
         handler.removeCallbacks(powerProgressRunnable)
         handler.removeCallbacks(doubleTapResetRunnable)
+        handler.removeCallbacks(multiTapResetRunnable)
+        handler.removeCallbacks(longPressCollapsedRunnable)
     }
 
     private fun recalculateButtons() {
@@ -227,6 +248,7 @@ class FloatingOverlayView @JvmOverloads constructor(
         if (settings.showMuteButton) activeButtons.add(ButtonType.MUTE)
         if (settings.showDirectLockButton) activeButtons.add(ButtonType.LOCK)
         if (settings.showScreenshotButton) activeButtons.add(ButtonType.SCREENSHOT)
+        if (settings.showAppLauncherButton) activeButtons.add(ButtonType.APP_LAUNCHER)
         if (settings.showBackButton) activeButtons.add(ButtonType.BACK)
         if (settings.showHomeButton) activeButtons.add(ButtonType.HOME)
         if (settings.showRecentsButton) activeButtons.add(ButtonType.RECENTS)
@@ -449,6 +471,7 @@ class FloatingOverlayView @JvmOverloads constructor(
                 ButtonType.MUTE -> drawMuteButton(canvas, rect, density)
                 ButtonType.LOCK -> drawLockButton(canvas, rect, density)
                 ButtonType.SCREENSHOT -> drawScreenshotButton(canvas, rect, density)
+                ButtonType.APP_LAUNCHER -> drawAppLauncherButton(canvas, rect, density)
                 ButtonType.BACK -> drawBackButton(canvas, rect, density)
                 ButtonType.HOME -> drawHomeButton(canvas, rect, density)
                 ButtonType.RECENTS -> drawRecentsButton(canvas, rect, density)
@@ -770,6 +793,26 @@ class FloatingOverlayView @JvmOverloads constructor(
         canvas.drawRoundRect(squareRect, 3f * density, 3f * density, iconPaint)
     }
 
+    private fun drawAppLauncherButton(canvas: Canvas, rect: RectF, density: Float) {
+        val cx = rect.centerX()
+        val cy = rect.centerY()
+        val size = min(rect.width(), rect.height()) * 0.21f
+        val tileSize = size * 0.76f
+        val gap = size * 0.28f
+        val r = 2.4f * density
+
+        // Draw 4 rounded app tiles in 2x2 grid representing app launcher
+        fillIconPaint.color = iconPaint.color
+        // Top-left
+        canvas.drawRoundRect(RectF(cx - tileSize - gap / 2f, cy - tileSize - gap / 2f, cx - gap / 2f, cy - gap / 2f), r, r, fillIconPaint)
+        // Top-right
+        canvas.drawRoundRect(RectF(cx + gap / 2f, cy - tileSize - gap / 2f, cx + tileSize + gap / 2f, cy - gap / 2f), r, r, fillIconPaint)
+        // Bottom-left
+        canvas.drawRoundRect(RectF(cx - tileSize - gap / 2f, cy + gap / 2f, cx - gap / 2f, cy + tileSize + gap / 2f), r, r, fillIconPaint)
+        // Bottom-right
+        canvas.drawRoundRect(RectF(cx + gap / 2f, cy + gap / 2f, cx + tileSize + gap / 2f, cy + tileSize + gap / 2f), r, r, fillIconPaint)
+    }
+
     private fun drawMuteButton(canvas: Canvas, rect: RectF, density: Float) {
         val cx = rect.centerX()
         val cy = rect.centerY()
@@ -798,7 +841,16 @@ class FloatingOverlayView @JvmOverloads constructor(
                 resetAutoHideTimer()
 
                 if (isCollapsed) {
-                    expandFromIndicator()
+                    isHoldingCollapsedHandle = false
+                    if (settings.longPressCollapsedOpensApp) {
+                        handler.postDelayed(longPressCollapsedRunnable, 500L)
+                    }
+                    val pos = getLayoutPosition?.invoke() ?: Pair(0, 0)
+                    initialX = pos.first
+                    initialY = pos.second
+                    initialTouchX = event.rawX
+                    initialTouchY = event.rawY
+                    isDragging = false
                     return true
                 }
 
@@ -839,6 +891,7 @@ class FloatingOverlayView @JvmOverloads constructor(
 
                 if (!isDragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
                     isDragging = true
+                    handler.removeCallbacks(longPressCollapsedRunnable)
                     // Cancel power hold if dragged
                     if (isPowerHolding) {
                         isPowerHolding = false
@@ -865,6 +918,58 @@ class FloatingOverlayView @JvmOverloads constructor(
 
             MotionEvent.ACTION_UP -> {
                 resetAutoHideTimer()
+                handler.removeCallbacks(longPressCollapsedRunnable)
+
+                if (isHoldingCollapsedHandle) {
+                    isHoldingCollapsedHandle = false
+                    isDragging = false
+                    return true
+                }
+
+                if (isCollapsed) {
+                    if (isDragging) {
+                        val dx = (event.rawX - initialTouchX).toInt()
+                        val dy = (event.rawY - initialTouchY).toInt()
+                        onDragEnded?.invoke(initialX + dx, initialY + dy)
+                        isDragging = false
+                        return true
+                    }
+
+                    // Check multi-tap shortcut to open app on collapsed handle
+                    val now = System.currentTimeMillis()
+                    val timeSinceLast = now - lastTapTime
+                    if (timeSinceLast <= multiTapWindowMs) {
+                        tapCount++
+                    } else {
+                        tapCount = 1
+                    }
+                    lastTapTime = now
+                    handler.removeCallbacks(multiTapResetRunnable)
+                    handler.postDelayed(multiTapResetRunnable, multiTapWindowMs)
+
+                    if (settings.openAppGestureEnabled && tapCount >= settings.openAppTapCount) {
+                        tapCount = 0
+                        handler.removeCallbacks(multiTapResetRunnable)
+                        haptic.performLongPressFeedback(settings.vibrationEnabled)
+                        openApp()
+                        return true
+                    }
+
+                    if (settings.doubleTapCollapsedOpensApp) {
+                        if (now - lastCollapsedTapTime <= 450L) {
+                            lastCollapsedTapTime = 0L
+                            haptic.performClick(settings.vibrationEnabled, settings.vibrationStrengthMs)
+                            openApp()
+                            return true
+                        } else {
+                            lastCollapsedTapTime = now
+                        }
+                    }
+
+                    expandFromIndicator()
+                    isDragging = false
+                    return true
+                }
 
                 val wasHoldingPower = isPowerHolding
                 if (isPowerHolding) {
@@ -885,14 +990,33 @@ class FloatingOverlayView @JvmOverloads constructor(
                     val dy = (event.rawY - initialTouchY).toInt()
                     onDragEnded?.invoke(initialX + dx, initialY + dy)
                 } else {
-                    // Tap on button (if it was a short tap and not already repeating volume)
-                    val hitBtn = getButtonAt(event.x, event.y)
-                    if (hitBtn != null && hitBtn == pressedButton) {
-                        if (!wasRepeating) {
-                            if (hitBtn == ButtonType.POWER) {
-                                handlePowerButtonTrigger(wasHoldingPower)
-                            } else {
-                                handleButtonClick(hitBtn)
+                    // Check multi-tap shortcut to open app (e.g. 4 taps / four tab)
+                    val now = System.currentTimeMillis()
+                    val timeSinceLast = now - lastTapTime
+                    if (timeSinceLast <= multiTapWindowMs) {
+                        tapCount++
+                    } else {
+                        tapCount = 1
+                    }
+                    lastTapTime = now
+                    handler.removeCallbacks(multiTapResetRunnable)
+                    handler.postDelayed(multiTapResetRunnable, multiTapWindowMs)
+
+                    if (settings.openAppGestureEnabled && tapCount >= settings.openAppTapCount) {
+                        tapCount = 0
+                        handler.removeCallbacks(multiTapResetRunnable)
+                        haptic.performLongPressFeedback(settings.vibrationEnabled)
+                        openApp()
+                    } else {
+                        // Normal tap on button
+                        val hitBtn = getButtonAt(event.x, event.y)
+                        if (hitBtn != null && hitBtn == pressedButton) {
+                            if (!wasRepeating) {
+                                if (hitBtn == ButtonType.POWER) {
+                                    handlePowerButtonTrigger(wasHoldingPower)
+                                } else {
+                                    handleButtonClick(hitBtn)
+                                }
                             }
                         }
                     }
@@ -906,6 +1030,8 @@ class FloatingOverlayView @JvmOverloads constructor(
 
             MotionEvent.ACTION_CANCEL -> {
                 resetAutoHideTimer()
+                handler.removeCallbacks(longPressCollapsedRunnable)
+                isHoldingCollapsedHandle = false
 
                 if (isPowerHolding) {
                     isPowerHolding = false
@@ -955,6 +1081,9 @@ class FloatingOverlayView @JvmOverloads constructor(
                     "take screenshot",
                     { VirtualButtonsAccessibilityService.takeScreenshot() }
                 )
+            }
+            ButtonType.APP_LAUNCHER -> {
+                openApp()
             }
             ButtonType.BACK -> {
                 VirtualButtonsAccessibilityService.performActionWithFallback(
@@ -1047,6 +1176,9 @@ class FloatingOverlayView @JvmOverloads constructor(
                     { VirtualButtonsAccessibilityService.takeScreenshot() }
                 )
             }
+            PowerTapAction.OPEN_APP -> {
+                openApp()
+            }
             PowerTapAction.QUICK_SETTINGS -> {
                 VirtualButtonsAccessibilityService.performActionWithFallback(
                     context,
@@ -1070,9 +1202,24 @@ class FloatingOverlayView @JvmOverloads constructor(
                     { triggerPowerMenu(); true }
                 )
             }
+            PowerLongPressAction.OPEN_APP -> {
+                openApp()
+            }
             PowerLongPressAction.LOCK_SCREEN -> {
                 performLockScreen()
             }
+        }
+    }
+
+    fun openApp() {
+        try {
+            val intent = Intent(context, com.example.MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            }
+            context.startActivity(intent)
+            Toast.makeText(context, "Opening Virtual Buttons...", Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Toast.makeText(context, "Could not open app: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 

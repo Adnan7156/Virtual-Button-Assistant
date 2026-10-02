@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -187,6 +188,14 @@ class PowerMenuActivity : ComponentActivity() {
                 Toast.makeText(this, "Sound Mode: $modeStr", Toast.LENGTH_SHORT).show()
                 finish()
             }
+
+            ActionType.OPEN_APP -> {
+                val intent = Intent(this, com.example.MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                }
+                startActivity(intent)
+                finish()
+            }
         }
     }
 
@@ -213,7 +222,8 @@ enum class ActionType {
     EMERGENCY,
     SCREENSHOT,
     QUICK_SETTINGS,
-    SOUND_MODE
+    SOUND_MODE,
+    OPEN_APP
 }
 
 data class PowerActionItem(
@@ -284,8 +294,15 @@ fun PowerMenuContent(
             ActionType.SOUND_MODE,
             "Sound Profile",
             "Cycle ring/vibe/mute",
-            Icons.Default.VolumeUp,
+            Icons.AutoMirrored.Filled.VolumeUp,
             Color(0xFF06B6D4)
+        ),
+        PowerActionItem(
+            ActionType.OPEN_APP,
+            "Open App",
+            "Virtual Buttons dashboard",
+            Icons.Default.Tune,
+            Color(0xFF38BDF8)
         )
     )
 

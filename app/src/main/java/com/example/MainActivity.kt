@@ -13,6 +13,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.delay
 import com.example.data.AppTheme
 import com.example.data.AudioStreamType
 import com.example.data.ButtonAnimationStyle
@@ -47,6 +50,7 @@ import com.example.ui.PowerMenuActivity
 import com.example.ui.components.HardwareInfoDialog
 import com.example.ui.components.LiveOverlayPreview
 import com.example.ui.components.PermissionStatusCard
+import com.example.ui.components.WidgetsAndControlPanelSection
 import com.example.ui.screens.AppearanceConfigScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.util.PermissionHelper
@@ -403,6 +407,13 @@ class MainActivity : ComponentActivity() {
                                     )
                                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                                     SettingToggleRow(
+                                        title = "Open App Button (🎛️)",
+                                        subtitle = "1-tap launcher tile in floating widget to open this settings dashboard",
+                                        checked = settings.showAppLauncherButton,
+                                        onCheckedChange = { viewModel.updateSettings { s -> s.copy(showAppLauncherButton = it) } }
+                                    )
+                                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                    SettingToggleRow(
                                         title = "Virtual Navigation Keys (◀ ⭕ ▢)",
                                         subtitle = "Adds Back, Home, and Recents navigation keys",
                                         checked = settings.showBackButton && settings.showHomeButton && settings.showRecentsButton,
@@ -418,6 +429,24 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
+                        }
+
+                        // 4.1. App Launch Shortcuts & Gestures
+                        item {
+                            AppLaunchShortcutsSection(
+                                settings = settings,
+                                onUpdateSettings = { viewModel.updateSettings(it) }
+                            )
+                        }
+
+                        // 4.2. Widgets & Control Panel (1-Click Access)
+                        item {
+                            WidgetsAndControlPanelSection(
+                                settings = settings,
+                                onOpenPowerMenu = {
+                                    startActivity(Intent(this@MainActivity, PowerMenuActivity::class.java))
+                                }
+                            )
                         }
 
                         // 4.5. Power Key Action Behavior
@@ -436,7 +465,7 @@ class MainActivity : ComponentActivity() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
-                                        com.example.data.PowerTapAction.values().forEach { action ->
+                                        com.example.data.PowerTapAction.entries.forEach { action ->
                                             val selected = (settings.powerTapAction == action)
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
@@ -481,7 +510,7 @@ class MainActivity : ComponentActivity() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Spacer(modifier = Modifier.height(8.dp))
-                                        com.example.data.PowerLongPressAction.values().forEach { action ->
+                                        com.example.data.PowerLongPressAction.entries.forEach { action ->
                                             val selected = (settings.powerLongPressAction == action)
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
@@ -536,7 +565,7 @@ class MainActivity : ComponentActivity() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            OverlayShape.values().forEach { shape ->
+                                            OverlayShape.entries.forEach { shape ->
                                                 val selected = (settings.overlayShape == shape)
                                                 Surface(
                                                     shape = RoundedCornerShape(12.dp),
@@ -603,7 +632,7 @@ class MainActivity : ComponentActivity() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            ButtonAnimationStyle.values().forEach { anim ->
+                                            ButtonAnimationStyle.entries.forEach { anim ->
                                                 val selected = (settings.buttonAnimationStyle == anim)
                                                 Surface(
                                                     shape = RoundedCornerShape(12.dp),
@@ -650,7 +679,7 @@ class MainActivity : ComponentActivity() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            OverlayBackgroundStyle.values().forEach { bgStyle ->
+                                            OverlayBackgroundStyle.entries.forEach { bgStyle ->
                                                 val selected = (settings.backgroundStyle == bgStyle)
                                                 Surface(
                                                     shape = RoundedCornerShape(12.dp),
@@ -716,7 +745,7 @@ class MainActivity : ComponentActivity() {
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            AppTheme.values().toList().chunked(2).forEach { rowThemes ->
+                                            AppTheme.entries.toList().chunked(2).forEach { rowThemes ->
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -859,7 +888,7 @@ class MainActivity : ComponentActivity() {
                                             Text(text = "Orientation", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                OverlayOrientation.values().forEach { orient ->
+                                                OverlayOrientation.entries.forEach { orient ->
                                                     val selected = (settings.orientation == orient)
                                                     FilterChip(
                                                         selected = selected,
@@ -980,7 +1009,7 @@ class MainActivity : ComponentActivity() {
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                             Spacer(modifier = Modifier.height(8.dp))
-                                            com.example.data.AutoHideStyle.values().forEach { style ->
+                                            com.example.data.AutoHideStyle.entries.forEach { style ->
                                                 val selected = (settings.autoHideStyle == style)
                                                 Surface(
                                                     shape = RoundedCornerShape(10.dp),
@@ -1224,7 +1253,7 @@ class MainActivity : ComponentActivity() {
 
                         // 7. Audio Stream & System
                         item {
-                            SectionHeader(title = "Audio Stream & Startup", icon = Icons.Default.VolumeUp)
+                            SectionHeader(title = "Audio Stream & Startup", icon = Icons.AutoMirrored.Filled.VolumeUp)
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -1299,6 +1328,263 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::mainViewModel.isInitialized) {
             mainViewModel.refreshPermissionsWithRetry()
+        }
+    }
+}
+
+@Composable
+fun AppLaunchShortcutsSection(
+    settings: com.example.data.AppSettings,
+    onUpdateSettings: ((com.example.data.AppSettings) -> com.example.data.AppSettings) -> Unit
+) {
+    var testTapCount by remember { mutableIntStateOf(0) }
+    var testSuccess by remember { mutableStateOf(false) }
+    var lastTestTapTime by remember { mutableLongStateOf(0L) }
+    val context = LocalContext.current
+    val haptic = remember { com.example.util.HapticHelper(context) }
+
+    LaunchedEffect(testSuccess) {
+        if (testSuccess) {
+            delay(2200L)
+            testSuccess = false
+            testTapCount = 0
+        }
+    }
+
+    SectionHeader(title = "App Launch Shortcuts & Gestures", icon = Icons.Default.TouchApp)
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    ) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            // Header Hint Banner
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Bolt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Instant App Access",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Text(
+                        text = "Open Virtual Buttons anytime using rapid gestures on the floating buttons, without opening your app drawer.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    )
+                }
+            }
+
+            // 1. Multi-Tap Shortcut (Default: 4 Taps)
+            SettingToggleRow(
+                title = "Multi-Tap Overlay to Open App",
+                subtitle = "Rapidly tap anywhere on the floating buttons or indicator pill to open Virtual Buttons",
+                checked = settings.openAppGestureEnabled,
+                onCheckedChange = { onUpdateSettings { s -> s.copy(openAppGestureEnabled = it) } }
+            )
+
+            if (settings.openAppGestureEnabled) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 8.dp)
+                ) {
+                    Text(
+                        text = "Required Rapid Taps",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Consecutive taps within 0.5s window to trigger app launch",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(3, 4, 5).forEach { count ->
+                            val isSelected = settings.openAppTapCount == count
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onUpdateSettings { s -> s.copy(openAppTapCount = count) } },
+                                label = {
+                                    Text(
+                                        text = if (count == 4) "4 Taps (Default)" else "$count Taps",
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // 2. Hold Minimized Edge Handle
+            SettingToggleRow(
+                title = "Hold Minimized Handle to Open App",
+                subtitle = "Long-press (0.5s) the auto-hidden edge pill to open the app directly instead of expanding",
+                checked = settings.longPressCollapsedOpensApp,
+                onCheckedChange = { onUpdateSettings { s -> s.copy(longPressCollapsedOpensApp = it) } }
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // 3. Double-Tap Minimized Edge Handle
+            SettingToggleRow(
+                title = "Double-Tap Minimized Handle",
+                subtitle = "Quickly double-tap the auto-hidden edge pill to launch the app immediately",
+                checked = settings.doubleTapCollapsedOpensApp,
+                onCheckedChange = { onUpdateSettings { s -> s.copy(doubleTapCollapsedOpensApp = it) } }
+            )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // 4. Quick Settings Notification Tile info
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Widgets,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = "Quick Settings System Tile",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = "Swipe down from the top of your screen to use the 'Virtual Buttons' tile anytime.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // 5. Interactive Gesture Simulator / Tester Pad
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (testSuccess) Color(0xFF064E3B) else Color(0xFF0F172A))
+                    .border(
+                        1.dp,
+                        if (testSuccess) Color(0xFF10B981) else Color(0xFF334155),
+                        RoundedCornerShape(14.dp)
+                    )
+                    .clickable {
+                        val now = System.currentTimeMillis()
+                        if (now - lastTestTapTime <= 550L) {
+                            testTapCount++
+                        } else {
+                            testTapCount = 1
+                        }
+                        lastTestTapTime = now
+
+                        val target = settings.openAppTapCount
+                        if (testTapCount >= target) {
+                            testSuccess = true
+                            haptic.performLongPressFeedback(true)
+                        } else {
+                            haptic.performClick(true, 20)
+                        }
+                    }
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = if (testSuccess) Icons.Default.CheckCircle else Icons.Default.TouchApp,
+                        contentDescription = null,
+                        tint = if (testSuccess) Color(0xFF10B981) else Color(0xFF38BDF8),
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (testSuccess) "SUCCESS! ${settings.openAppTapCount}-Tap Gesture Confirmed 🎉" else "Test ${settings.openAppTapCount}-Tap Gesture Live",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = if (testSuccess) Color(0xFFF0FDF4) else Color(0xFFF1F5F9)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = if (testSuccess) "App launch action triggered! Tap anywhere to try again." else "Tap this box ${settings.openAppTapCount} times rapidly to test your gesture speed",
+                    fontSize = 11.sp,
+                    color = if (testSuccess) Color(0xFFA7F3D0) else Color(0xFF94A3B8)
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                // Visual indicators
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val target = settings.openAppTapCount
+                    for (i in 1..target) {
+                        val active = testTapCount >= i || testSuccess
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (testSuccess) Color(0xFF10B981)
+                                    else if (active) Color(0xFF38BDF8)
+                                    else Color(0xFF1E293B)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (testSuccess) Color(0xFF34D399)
+                                    else if (active) Color(0xFF7DD3FC)
+                                    else Color(0xFF475569),
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "$i",
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                color = if (active || testSuccess) Color(0xFF0F172A) else Color(0xFF64748B)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

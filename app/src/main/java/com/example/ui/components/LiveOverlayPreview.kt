@@ -75,6 +75,10 @@ fun LiveOverlayPreview(
     var isDoubleTapPending by remember { mutableStateOf(false) }
     var lastPowerTapTime by remember { mutableLongStateOf(0L) }
 
+    // Multi-tap gesture tracking in preview
+    var previewTapCount by remember { mutableIntStateOf(0) }
+    var previewLastTapTime by remember { mutableLongStateOf(0L) }
+
     LaunchedEffect(isDoubleTapPending) {
         if (isDoubleTapPending) {
             delay(settings.doubleTapTimeoutMs)
@@ -193,6 +197,7 @@ fun LiveOverlayPreview(
                         if (settings.showMuteButton) add(ButtonKind.MUTE)
                         if (settings.showDirectLockButton) add(ButtonKind.LOCK)
                         if (settings.showScreenshotButton) add(ButtonKind.SCREENSHOT)
+                        if (settings.showAppLauncherButton) add(ButtonKind.APP_LAUNCHER)
                         if (settings.showBackButton) add(ButtonKind.BACK)
                         if (settings.showHomeButton) add(ButtonKind.HOME)
                         if (settings.showRecentsButton) add(ButtonKind.RECENTS)
@@ -301,6 +306,14 @@ fun LiveOverlayPreview(
                                                 ButtonKind.SCREENSHOT -> {
                                                     lastActionText = "Screenshot (Accessibility)"
                                                 }
+                                                ButtonKind.APP_LAUNCHER -> {
+                                                    lastActionText = "App Launcher: Open App"
+                                                    haptic.performLongPressFeedback(settings.vibrationEnabled)
+                                                    val intent = android.content.Intent(context, com.example.MainActivity::class.java).apply {
+                                                        flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                                    }
+                                                    context.startActivity(intent)
+                                                }
                                                 ButtonKind.BACK -> {
                                                     lastActionText = "Back (Accessibility)"
                                                 }
@@ -315,7 +328,35 @@ fun LiveOverlayPreview(
                                         }
                                     },
                                     onTap = { offset ->
+                                        val now = System.currentTimeMillis()
+                                        if (now - previewLastTapTime <= 500L) {
+                                            previewTapCount++
+                                        } else {
+                                            previewTapCount = 1
+                                        }
+                                        previewLastTapTime = now
+
+                                        if (settings.openAppGestureEnabled && previewTapCount >= settings.openAppTapCount) {
+                                            previewTapCount = 0
+                                            haptic.performLongPressFeedback(settings.vibrationEnabled)
+                                            lastActionText = "🔥 ${settings.openAppTapCount}-Tap Gesture: Open App!"
+                                            val intent = android.content.Intent(context, com.example.MainActivity::class.java).apply {
+                                                flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                            }
+                                            context.startActivity(intent)
+                                            return@detectTapGestures
+                                        }
+
                                         if (isPreviewCollapsed) {
+                                            if (settings.doubleTapCollapsedOpensApp && previewTapCount >= 2) {
+                                                lastActionText = "Double-Tap Pill: Open App!"
+                                                haptic.performLongPressFeedback(settings.vibrationEnabled)
+                                                val intent = android.content.Intent(context, com.example.MainActivity::class.java).apply {
+                                                    flags = android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                                }
+                                                context.startActivity(intent)
+                                                return@detectTapGestures
+                                            }
                                             isPreviewCollapsed = false
                                             lastActionText = "Expanded from Auto-Hide"
                                             haptic.performClick(settings.vibrationEnabled, settings.vibrationStrengthMs)
@@ -374,7 +415,7 @@ fun LiveOverlayPreview(
 }
 
 enum class ButtonKind {
-    VOL_UP, VOL_DOWN, POWER, MUTE, LOCK, SCREENSHOT, BACK, HOME, RECENTS
+    VOL_UP, VOL_DOWN, POWER, MUTE, LOCK, SCREENSHOT, APP_LAUNCHER, BACK, HOME, RECENTS
 }
 
 fun DrawScope.drawPreviewWidget(
@@ -751,6 +792,17 @@ fun DrawScope.drawPreviewWidget(
                 drawLine(iconColor, Offset(btnCenter.x + size, btnCenter.y + size), Offset(btnCenter.x + size - len, btnCenter.y + size), stroke, StrokeCap.Round)
                 drawLine(iconColor, Offset(btnCenter.x + size, btnCenter.y + size), Offset(btnCenter.x + size, btnCenter.y + size - len), stroke, StrokeCap.Round)
                 drawCircle(iconColor, 2.5.dp.toPx(), btnCenter)
+            }
+            ButtonKind.APP_LAUNCHER -> {
+                val size = btnMinDim * 0.21f
+                val tileSize = size * 0.76f
+                val gap = size * 0.28f
+                val r = 2.4.dp.toPx()
+                // 4 rounded tiles
+                drawRoundRect(iconColor, Offset(btnCenter.x - tileSize - gap / 2f, btnCenter.y - tileSize - gap / 2f), Size(tileSize, tileSize), CornerRadius(r, r))
+                drawRoundRect(iconColor, Offset(btnCenter.x + gap / 2f, btnCenter.y - tileSize - gap / 2f), Size(tileSize, tileSize), CornerRadius(r, r))
+                drawRoundRect(iconColor, Offset(btnCenter.x - tileSize - gap / 2f, btnCenter.y + gap / 2f), Size(tileSize, tileSize), CornerRadius(r, r))
+                drawRoundRect(iconColor, Offset(btnCenter.x + gap / 2f, btnCenter.y + gap / 2f), Size(tileSize, tileSize), CornerRadius(r, r))
             }
             ButtonKind.BACK -> {
                 val size = btnMinDim * 0.2f

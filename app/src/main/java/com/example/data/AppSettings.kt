@@ -57,6 +57,7 @@ enum class PowerTapAction(val displayName: String, val subtitle: String) {
     LOCK_SCREEN("Lock Screen", "Instantly turn off display & lock (Accessibility)"),
     POWER_MENU("Power Menu", "Open custom virtual power & action sheet"),
     SYSTEM_POWER_DIALOG("System Power Dialog", "Open native reboot/shutdown dialog"),
+    OPEN_APP("Open App", "Launch Virtual Buttons dashboard & settings"),
     SCREENSHOT("Screenshot", "Capture screen instantly"),
     QUICK_SETTINGS("Quick Settings", "Expand quick settings shade")
 }
@@ -64,6 +65,7 @@ enum class PowerTapAction(val displayName: String, val subtitle: String) {
 enum class PowerLongPressAction(val displayName: String, val subtitle: String) {
     POWER_MENU("Power Menu", "Open virtual power action sheet"),
     SYSTEM_POWER_DIALOG("System Power Dialog", "Open native reboot/shutdown dialog"),
+    OPEN_APP("Open App", "Launch Virtual Buttons dashboard & settings"),
     LOCK_SCREEN("Lock Screen", "Instantly lock device screen")
 }
 
@@ -81,6 +83,7 @@ data class AppSettings(
     val showMuteButton: Boolean = false,
     val showDirectLockButton: Boolean = false,
     val showScreenshotButton: Boolean = false,
+    val showAppLauncherButton: Boolean = false,
     val showBackButton: Boolean = false,
     val showHomeButton: Boolean = false,
     val showRecentsButton: Boolean = false,
@@ -116,7 +119,11 @@ data class AppSettings(
     val autoHideEnabled: Boolean = false,
     val autoHideSeconds: Int = 3, // 2, 3, 5, 8, 10, 15 seconds
     val autoHideStyle: AutoHideStyle = AutoHideStyle.FADE_AND_COLLAPSE,
-    val autoHideAlphaPercent: Int = 25 // 10% to 50%
+    val autoHideAlphaPercent: Int = 25, // 10% to 50%
+    val openAppGestureEnabled: Boolean = true,
+    val openAppTapCount: Int = 4, // 3, 4, or 5 taps
+    val longPressCollapsedOpensApp: Boolean = true,
+    val doubleTapCollapsedOpensApp: Boolean = false
 )
 
 

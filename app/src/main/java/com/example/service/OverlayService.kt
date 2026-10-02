@@ -370,6 +370,7 @@ class OverlayService : Service() {
             .addAction(0, getString(R.string.action_vol_up), volUpIntent)
             .addAction(0, getString(R.string.action_vol_down), volDownIntent)
             .addAction(0, getString(R.string.action_lock), lockIntent)
+            .addAction(0, getString(R.string.action_open_app), openAppIntent)
             .addAction(0, hideText, toggleHideIntent)
             .build()
     }
